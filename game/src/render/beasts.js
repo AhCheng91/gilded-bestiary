@@ -2,7 +2,7 @@
 // outlines, hatch lines and two pale eyes. A beast is drawn into a box anchored at its feet
 // (its prescribed height, its width the recipe's aspect), the parts panned to that box.
 
-import { PALETTE } from '../config.js';
+import { COMBAT, PALETTE } from '../config.js';
 
 /** Convert a recipe-part point to screen coords: u across the width, v up from the feet. */
 function partPoint(box, u, v) {
@@ -19,6 +19,17 @@ export function drawBeast(context, beast, box, time) {
   if (!recipe) return;
   const nudge = Math.sin(time * 1.5 + beast.def.id.length) * 3;
   const bx = { x: box.x, y: box.y + nudge, width: box.width, height: box.height };
+  // A warning flash beneath a beast about to be struck: a rust ring when it holds a charge.
+  if (beast.charging !== null) {
+    const pulse = 0.5 + Math.sin(time * 10) * 0.5;
+    context.save();
+    context.strokeStyle = `rgba(166,61,43,${0.35 + pulse * 0.4})`;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(box.x + box.width / 2 - COMBAT.lean, box.y + box.height / 2, box.width * 0.52, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
 
   context.save();
   for (const part of recipe.parts) {
@@ -67,7 +78,8 @@ function drawHatch(context, part, box) {
   const h = Math.abs(partPoint(box, u1, v1).y - partPoint(box, u0, v0).y);
   context.beginPath();
   context.save();
-  context.clip(partPath(context, part, box));
+  partPath(context, part, box);
+  context.clip();
   context.strokeStyle = 'rgba(27,22,32,0.28)';
   context.lineWidth = 1;
   for (let d = -h; d < h; d += 6) {

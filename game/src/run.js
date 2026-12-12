@@ -4,8 +4,8 @@
 // changes it. No drawing.
 
 import { REWARDS, RUN } from './config.js';
-import { isAfight, roomBeasts, createRoute } from './map.js';
-import { offerCards } from './deck.js';
+import { isAfight, roomBeasts, createRoute, gatePreview } from './map.js';
+import { createDeck, offerCards } from './deck.js';
 import { cardById } from './cards.js';
 import { RELIC_HOOKS, takeRelic } from './relics.js';
 import { createRng } from './rng.js';
@@ -28,7 +28,7 @@ export function createRun(seed) {
     maxHp: RUN.maxHp,
     gold: RUN.startGold,
     renown: 0,
-    deck: { cards: [] },
+    deck: createDeck(),
     relics: [],
     offers: [],
     nodeBeasts: [],
@@ -73,21 +73,34 @@ export function nodeFights(run) {
   return !!run.node && isAfight(run.node.kind);
 }
 
+/** The run's current room's beasts, rolled when it was entered. */
+export function nodeBeastsOf(run) {
+  return run.nodeBeasts || [];
+}
+
+/** The map screen's known future gate, shown on the chart. */
+export function mapGateOf(run, act) {
+  return gatePreview(act || run.act);
+}
+
 /** The reward after a won fight or a vault: gold, and whether cards / a relic are offered. */
 export function rewardOf(run, room) {
   const kind = room ? room.kind : 'skirmish';
+  const act2 = run.act === 2;
   let gold = 0;
   let cards = false;
   let relic = false;
   if (kind === 'skirmish') {
-    gold = REWARDS.skirmishGoldMin + run.rng.int(REWARDS.skirmishGoldMax - REWARDS.skirmishGoldMin + 1);
+    const min = act2 ? REWARDS.skirmishGoldMinAct2 : REWARDS.skirmishGoldMin;
+    const max = act2 ? REWARDS.skirmishGoldMaxAct2 : REWARDS.skirmishGoldMax;
+    gold = min + run.rng.int(max - min + 1);
     cards = true;
   } else if (kind === 'hunt') {
-    gold = REWARDS.huntGold;
+    gold = act2 ? REWARDS.huntGoldAct2 : REWARDS.huntGold;
     cards = true;
     relic = true;
   } else if (kind === 'vault') {
-    gold = REWARDS.vaultGold;
+    gold = act2 ? REWARDS.vaultGoldAct2 : REWARDS.vaultGold;
     relic = true;
   }
   return { gold, cards, relic };
@@ -113,12 +126,23 @@ function rollRelic(run) {
 export function rollShop(run) {
   const cards = offerCards(run.rng, 3);
   const relicId = rollRelic(run);
+  const lift = run.act === 2 ? REWARDS.charterAct2Lift : 0;
   const cardPrices = [
     REWARDS.charterCardPrices[0],
     REWARDS.charterCardPrices[1] + run.rng.int(REWARDS.charterCardPriceMax - REWARDS.charterCardPrices[1] + 1),
     REWARDS.charterCardPrices[2] + run.rng.int(REWARDS.charterCardPriceMax - REWARDS.charterCardPrices[2] + 1),
-  ];
-  return { cards, relicId, cardPrices, relicPrice: REWARDS.charterRelicPrice, bandagePrice: REWARDS.bandagePrice };
+  ].map((p) => p + lift);
+  return {
+    cards, relicId, cardPrices,
+    relicPrice: REWARDS.charterRelicPrice + (run.act === 2 ? REWARDS.charterRelicPriceAct2 - REWARDS.charterRelicPrice : 0),
+    bandagePrice: REWARDS.bandagePrice,
+    bandageHeal: run.act === 2 ? REWARDS.bandageAct2Heal : REWARDS.bandageHeal,
+  };
+}
+
+/** The great beast the run's current act is approaching — name and HP for the chart's preview. */
+export function gatePreviewOf(run) {
+  return gatePreview(run.act);
 }
 
 /** Accept a fight's reward: the gold, the chosen card and the relic when offered. */

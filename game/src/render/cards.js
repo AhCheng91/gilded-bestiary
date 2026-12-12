@@ -21,8 +21,11 @@ function motifOf(id) {
   return 'book';
 }
 
-/** Paint one card face at (x, y) of width/height, optional lift. `hover` lifts it. */
-export function drawCard(context, cardId, x, y, w, h, hover, time) {
+/**
+ * Paint one card face at (x, y) of width/height, optional lift. `hover` lifts it and casts the
+ * paper play-shadow the snap leaves behind. `delta` prints the study upgrade's +N on the face.
+ */
+export function drawCard(context, cardId, x, y, w, h, hover, time, delta) {
   const card = cardById(cardId);
   if (!card) {
     context.fillStyle = PALETTE.ink;
@@ -33,6 +36,12 @@ export function drawCard(context, cardId, x, y, w, h, hover, time) {
   const yy = y + lift;
   context.save();
   context.translate(x, yy);
+  // Parchment's paper shadow: a soft offset tile behind the card, darkest when lifted.
+  context.save();
+  context.globalAlpha = hover ? 0.5 : 0.28;
+  context.fillStyle = PALETTE.ink;
+  context.fillRect(5, 6, w, h);
+  context.restore();
   // Aged parchment edge, then the face.
   context.fillStyle = PALETTE.parchmentEdge;
   context.fillRect(-2, -2, w + 4, h + 4);
@@ -53,6 +62,23 @@ export function drawCard(context, cardId, x, y, w, h, hover, time) {
   context.textAlign = 'center';
   context.textBaseline = 'top';
   context.fillText(clipName(card.name), w / 2, 12);
+  // The study's upgrade, on the card itself: a gold +N chip under the name.
+  if (delta || card.upgraded) {
+    const chip = delta || card.upgradedDelta || '+1';
+    context.save();
+    context.fillStyle = PALETTE.sealGold;
+    context.font = `700 13px ${FONT_SANS}`;
+    const cw = context.measureText(chip).width + 12;
+    context.fillRect(w - cw - 12, 8, cw, 18);
+    context.strokeStyle = PALETTE.ink;
+    context.lineWidth = 1;
+    context.strokeRect(w - cw - 12, 8, cw, 18);
+    context.fillStyle = PALETTE.ink;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(chip, w - cw - 12 + cw / 2, 17);
+    context.restore();
+  }
   // The inked motif behind the rules text.
   drawMotif(context, motifOf(card.id), w / 2, h / 2 + 18, Math.min(w, h) * 0.28);
   // Rules text in the middle.
@@ -232,4 +258,20 @@ export function handRect(index, count) {
 /** Whether a point is inside a rect. */
 export function inRect(x, y, rect) {
   return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+}
+
+/** A fly-to animation: a small card sprite moving from `from` to `to` over 0.5 s. */
+export function flyCard(context, fly, time) {
+  if (!fly || fly.start > time) return;
+  const t = Math.min(1, (time - fly.start) / 0.5);
+  const ease = 1 - (1 - t) * (1 - t);
+  const x = fly.from.x + (fly.to.x - fly.from.x) * ease;
+  const y = fly.from.y + (fly.to.y - fly.from.y) * ease;
+  const scale = 1 - 0.5 * ease;
+  const tw = fly.width * scale;
+  const th = fly.height * scale;
+  context.save();
+  context.globalAlpha = 1 - 0.35 * t;
+  drawCard(context, fly.cardId, x - tw / 2, y - th / 2, tw, th, false, time);
+  context.restore();
 }

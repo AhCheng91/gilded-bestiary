@@ -53,20 +53,53 @@ export const RUN = {
   startEnergy: 3,
 };
 
-/** Reward tuning: gold per room kind and the shop prices. */
+/** Reward tuning: gold per room kind and the shop prices. Act 2 pays more but charges more. */
 export const REWARDS = {
   skirmishGoldMin: 12,
   skirmishGoldMax: 18,
+  skirmishGoldMinAct2: 18,
+  skirmishGoldMaxAct2: 24,
   huntGold: 30,
+  huntGoldAct2: 42,
   vaultGold: 20,
-  charterCardPrices: [40, 50, 55, 60],
+  vaultGoldAct2: 28,
+  charterCardPrices: [38, 46, 54, 64],
   charterCardPriceMax: 70,
+  charterAct2Lift: 10,
   charterRelicPrice: 90,
+  charterRelicPriceAct2: 110,
   bandagePrice: 30,
   bandageHeal: 15,
+  bandageAct2Heal: 18,
   studyHeal: 0.2,
   cardOffer: 3,
 };
+
+/** Hit-the-Keeper aim: a card aimed by dragging onto a beast, or the first beast when none. */
+export const COMBAT = {
+  /** A fight that has not ended by this many player turns is lost (the pages wear thin). */
+  maxTurns: 30,
+  /** The screen shakes on a single hit of this size or more. */
+  shakeHeavy: 10,
+  /** Beasts lean this far forward (in px of box offset) while they hold an attack intent. */
+  lean: 12,
+};
+
+/** The three hint lines shown on the very first fight, fading as cards are played. */
+export const HINTS = [
+  'click a card to play it',
+  'drag a card onto a beast to aim it',
+  'E ends your turn',
+];
+
+/** The ink-wash fade between screens, and its duration. */
+export const FADE = { seconds: 0.35, maxAlpha: 0.92 };
+
+/** WebAudio master gain (gentle) — never louder than this into the headphones. */
+export const AUDIO = { masterGain: 0.34, lowHpFrac: 0.25 };
+
+/** How long the to-be-struck warning ring flashes a beast's box before it strikes. */
+export const BEAST_WARN_SECONDS = 0.8;
 
 // ---------------------------------------------------------------- layout
 
@@ -155,3 +188,6 @@ export const STATUS_META = {
   chill: { color: '#44818a', short: 'CHILL', isKindled: false },
   strength: { color: '#b0352e', short: 'STR', isKindled: false },
 };
+
+/** Intent banner warning colours: a Charge is rust-red so the player reads it as a threat. */
+export const INTENT_WARN = { charge: '#a63d2b', normal: PALETTE.oxblood };

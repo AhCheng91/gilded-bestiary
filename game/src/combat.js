@@ -2,10 +2,16 @@
 // intents they showed, statuses (Mark, Kindle, Chill, Strength), damage events, and the fight's
 // win and lose endings. The fight object is the only mutable combat state; render modules read
 // it and drain its events each frame. No drawing here.
+//
+// Status tick order each cycle (DESIGN §3): the player's turn begins with Kindle burning the
+// Keeper and Mark unspent; the player acts (Mark adds to attacks against its target and only
+// then, at the end of the player's turn, does Mark decay by 1); the beasts then act, each
+// burning its own Kindle at the start of its turn before it resolves the intent it showed.
 
 import { createBeast, nextIntentOf } from './beasts.js';
 import { createPiles, discardAt, discardHand, drawCards, exhaustAt, pileSizes, shuffle } from './deck.js';
 import { RELIC_HOOKS } from './relics.js';
+import { COMBAT } from './config.js';
 
 export const PHASE = { player: 'player', beasts: 'beasts', win: 'win', lose: 'lose' };
 
@@ -65,14 +71,18 @@ export function startFight(fight, run) {
   beginPlayerTurn(fight, run);
 }
 
-/** Begin the player's turn: block refill, energy 3, draw, Kindle burn, Mark decay, relic hooks. */
+/** Begin the player's turn: Kindle burns, block refill, energy 3, draw, relic hooks. */
 function beginPlayerTurn(fight, run) {
   fight.turn += 1;
   fight.phase = PHASE.player;
-  fight.keeper.block = 0;
-  fight.keeper.energy = 3;
-  fight.cardsPlayedThisTurn = 0;
-  fight.playedThisTurn = [];
+  // A fight that outruns its pages is lost — nothing can stall forever.
+  if (fight.turn > COMBAT.maxTurns) {
+    fight.over = true;
+    fight.phase = PHASE.lose;
+    pushEvent(fight, { kind: 'over', result: 'lose', timedOut: true });
+    announce(fight, `The pages wear thin — the fight burns past ${COMBAT.maxTurns} turns.`);
+    return;
+  }
   // Kindle N on the Keeper loses N HP at the start of each of the next N turns, then drops.
   if (fight.keeper.kindle > 0) {
     const burn = fight.keeper.kindle;
@@ -81,9 +91,11 @@ function beginPlayerTurn(fight, run) {
     announce(fight, `Kindle burns you for ${burn}.`);
     if (fight.over) return;
   }
+  fight.keeper.block = 0;
+  fight.keeper.energy = 3;
+  fight.cardsPlayedThisTurn = 0;
+  fight.playedThisTurn = [];
   drawCards(fight.piles, fight.keeper.handSize, fight._shuf);
-  // Mark N drops by 1 at the end of the player's turn (i.e. once they act, before the beasts do).
-  for (const beast of fight.beasts) beast.mark = Math.max(0, beast.mark - 1);
   for (const relicId of fight.runRelics) {
     const hook = RELIC_HOOKS[relicId];
     if (hook && hook.onTurnStart) hook.onTurnStart(fight);
@@ -119,12 +131,18 @@ export function playCard(fight, run, index, targetIndex) {
   fight.cardsPlayedThisTurn += 1;
   fight.playedThisTurn.push(card.id);
   fight.keeper.count += 1;
+  if (run) run.log.cardsPlayed = (run.log.cardsPlayed || 0) + 1;
   const target = targetBeast(fight, targetIndex);
   resolveProgram(fight, run, card, target);
   if (card.exhaust) exhaustAt(fight.piles, index);
   else discardAt(fight.piles, index);
   if (fight.over) return true;
-  if (fight.keeper.energy <= 0) endPlayerTurn(fight, run);
+  // Out of energy, a card snapped it shut: the beasts' turn starts (its snapshot is queued).
+  if (fight.keeper.energy <= 0) {
+    fight._queued = fight._queued || [];
+    const fresh = endPlayerTurn(fight, run);
+    if (fresh.length) fight._queued = fight._queued.concat(fresh);
+  }
   return true;
 }
 
@@ -149,14 +167,16 @@ function resolveProgram(fight, run, card, target) {
     const [kind, a, b] = op;
     switch (kind) {
       case 'dmg': {
-        let amount = a;
+        let amount = a + (fight.keeper.strength || 0);
         if (card.type === 'Blade' && hasRelic(fight, 'antler-charm')) amount += 1;
         if (target) amount += target.mark;
         hit(fight, target, amount, 'card');
         break;
       }
       case 'dmgMarked': {
-        hit(fight, target, a + (target && target.mark > 0 ? b : 0), 'card');
+        // Perforate: its own number, plus a bonus only when the target is marked — the plan.
+        const amount = a + (target && target.mark > 0 ? b : 0) + (fight.keeper.strength || 0) + (target ? target.mark : 0);
+        hit(fight, target, amount, 'card');
         break;
       }
       case 'block': {
@@ -173,19 +193,28 @@ function resolveProgram(fight, run, card, target) {
         break;
       }
       case 'mark': {
-        if (target) target.mark += a;
+        if (target) {
+          target.mark += a;
+          pushEvent(fight, { kind: 'mark', target, amount: a });
+          // The Chained Wyrm eats every mark: it grows stronger when you feed it a Hunter's Mark.
+          if (target.def.eatsMark) {
+            target.strength += a;
+            pushEvent(fight, { kind: 'buff', target, amount: a, fromMark: true });
+          }
+        }
         break;
       }
       case 'chill': {
-        if (target) target.chill += a;
+        if (target) { target.chill += a; pushEvent(fight, { kind: 'chill', target, amount: a }); }
         break;
       }
       case 'kindle': {
-        if (target) target.kindle += a;
+        if (target) { target.kindle += a; pushEvent(fight, { kind: 'kindle', target, amount: a }); }
         break;
       }
       case 'kindleAll': {
         for (const beast of fight.beasts) if (!beast.dead) beast.kindle += a;
+        if (a > 0) pushEvent(fight, { kind: 'kindleAll', amount: a });
         break;
       }
       case 'loseHp': {
@@ -199,15 +228,16 @@ function resolveProgram(fight, run, card, target) {
       case 'heal': {
         const gain = Math.min(fight.keeper.maxHp - fight.keeper.hp, a);
         fight.keeper.hp += gain;
-        if (gain > 0) announce(fight, `Heal ${gain}.`);
+        if (gain > 0) { announce(fight, `Heal ${gain}.`); pushEvent(fight, { kind: 'heal', target: fight.keeper, amount: gain }); }
         break;
       }
       case 'strengthSelf': {
         fight.keeper.strength += a;
+        pushEvent(fight, { kind: 'buff', target: fight.keeper, amount: a, keeperStrength: true });
         break;
       }
       case 'volley': {
-        const amount = Math.max(3, fight.playedThisTurn.length * 3);
+        const amount = Math.max(3, fight.playedThisTurn.length * 3) + (fight.keeper.strength || 0) + (target ? target.mark : 0);
         if (target) hit(fight, target, amount, 'card');
         break;
       }
@@ -224,7 +254,7 @@ function resolveProgram(fight, run, card, target) {
 /** Gain block on the keeper (a Ward's reward). */
 function gainBlock(fight, amount) {
   fight.keeper.block += amount;
-  if (amount > 0) announce(fight, `Gain ${amount} block.`);
+  if (amount > 0) { announce(fight, `Gain ${amount} block.`); pushEvent(fight, { kind: 'block', target: fight.keeper, amount }); }
 }
 
 /** Hit a being (beast or keeper): block absorbs first, the rest takes from HP. */
@@ -238,11 +268,36 @@ function hit(fight, being, amount, source) {
   if (dealt > 0) announce(fight, `${being === fight.keeper ? 'You' : being.name} takes ${dealt} damage.`);
   if (being === fight.keeper) {
     if (being.hp <= 0) { being.hp = 0; loseRun(fight); }
-  } else if (being.hp <= 0) {
-    being.hp = 0;
-    being.dead = true;
-    pushEvent(fight, { kind: 'death', target: being });
-    if (fight.beasts.every((b) => b.dead)) winFight(fight);
+  } else {
+    triggerPhase(fight, being);
+    if (being.hp <= 0) {
+      being.hp = 0;
+      being.dead = true;
+      pushEvent(fight, { kind: 'death', target: being });
+      if (fight.beasts.every((b) => b.dead)) winFight(fight);
+    }
+  }
+}
+
+/**
+ * A great beast's second phase: the first time it drops to or below half HP it acts once right
+ * then — the Gilded Wyrm gains Strength 2 and calls a Mothling Swarm — before taking its turn.
+ */
+function triggerPhase(fight, being) {
+  if (being.dead || being.phaseTriggered || !being.def.phaseAt) return;
+  if (being.hp > Math.ceil(being.maxHp / 2)) return;
+  being.phaseTriggered = true;
+  pushEvent(fight, { kind: 'phase', target: being });
+  if (being.def.id === 'the-gilded-wyrm') {
+    being.strength += 2;
+    announce(fight, `${being.name} wakes — Strength 2, and the Mothlings come.`);
+    const swarmDef = beastById('mothling-swarm');
+    if (swarmDef && fight.beasts.filter((b) => !b.dead).length < 3) {
+      const swarm = createBeast('mothling-swarm', fight._rng);
+      swarm.intent = { kind: 'attackX2', n: 3 };
+      fight.beasts.push(swarm);
+      pushEvent(fight, { kind: 'swarm', target: swarm });
+    }
   }
 }
 
@@ -265,25 +320,69 @@ function winFight(fight) {
   pushEvent(fight, { kind: 'over', result: 'win' });
 }
 
-/** End the player's turn: discard the hand, then the beasts act left to right. */
+/**
+ * End the player's turn: Mark decays, the hand is discarded, the phase becomes beasts, and the
+ * order of beasts to act is returned as a snapshot (so a swarm called mid-round is picked up
+ * after the round's own beasts have gone). The live loop resolves one beast a beat; callers
+ * that want it all (the simulations) call `advanceTurn` instead.
+ */
 export function endPlayerTurn(fight, run) {
-  if (fight.phase !== PHASE.player || fight.over) return;
+  if (fight.phase !== PHASE.player || fight.over) return [];
+  // Mark N drops by 1 at the end of the player's turn — after the player's attacks, before the beasts.
+  for (const beast of fight.beasts) {
+    if (beast.mark > 0) {
+      beast.mark = Math.max(0, beast.mark - 1);
+      if (beast.mark > 0) pushEvent(fight, { kind: 'markDecay', target: beast, remaining: beast.mark });
+    }
+  }
   discardHand(fight.piles);
   fight.phase = PHASE.beasts;
+  return fight.beasts.slice();
+}
+
+/** Resolve the beast at snapshot index `k`, when it is still alive. */
+export function resolveQueued(fight, run, snapshot, k) {
+  const beast = snapshot[k];
+  if (!beast || beast.dead || fight.over) return;
+  resolveBeastTurn(fight, run, beast);
+}
+
+/**
+ * All beasts have acted: roll their next intents (a charge resolves into the attack it
+ * announced), then the player's turn begins. Callers drive it after the last beast resolves.
+ */
+export function nextRound(fight, run) {
   if (fight.over) return;
-  for (const beast of fight.beasts) {
-    if (fight.over) return;
-    if (!beast.dead) resolveBeastTurn(fight, run, beast);
-  }
-  if (fight.over) return;
-  // All beasts acted: roll their next intents, then the player's turn begins.
   for (const beast of fight.beasts) {
     if (!beast.dead) {
-      beast.intent = nextIntentOf(beast.def, beast.intent, fight._rng, beast.def.tier === 'boss');
-      beast.charging = null;
+      const prev = beast.intent;
+      beast.intent = nextIntentOf(beast, fight._rng);
+      // The intent after a charge is the telegraphed hit itself: keep it flagged as a charge
+      // so the HUD paints its banner rust-red and the beast leans in.
+      beast.charging = prev.kind === 'charge' ? prev.n : null;
     }
   }
   beginPlayerTurn(fight, run);
+}
+
+/** The whole beasts' turn at once, for the headless simulations. */
+export function stepTurn(fight, run) {
+  if (fight.over) return;
+  let snapshot = fight._queued || [];
+  fight._queued = [];
+  if (snapshot.length === 0 && fight.phase === PHASE.player) {
+    snapshot = endPlayerTurn(fight, run);
+  }
+  for (let k = 0; k < snapshot.length && !fight.over; k += 1) {
+    resolveQueued(fight, run, snapshot, k);
+  }
+  if (fight.over) return;
+  nextRound(fight, run);
+}
+
+/** The whole beasts' turn at once, for the headless simulations. */
+export function advanceTurn(fight, run) {
+  stepTurn(fight, run);
 }
 
 /** One beast resolves the intent it showed during the player's turn. */
@@ -300,10 +399,12 @@ function resolveBeastTurn(fight, run, beast) {
   switch (intent.kind) {
     case 'attack': {
       strike(fight, beast, intent.n);
+      if (beast.charging !== null) beast.charging = null;
       break;
     }
     case 'attackX2': {
       strike(fight, beast, intent.n);
+      if (beast.charging !== null) beast.charging = null;
       if (!fight.over) strike(fight, beast, intent.n);
       break;
     }
@@ -319,7 +420,7 @@ function resolveBeastTurn(fight, run, beast) {
       break;
     }
     case 'charge': {
-      beast.charging = [intent.n];
+      beast.charging = intent.n;
       pushEvent(fight, { kind: 'charge', target: beast, n: intent.n });
       announce(fight, `${beast.name} charges ${intent.n}.`);
       break;
@@ -344,8 +445,13 @@ function resolveBeastTurn(fight, run, beast) {
 /** The beast strikes the Keeper: chill lowers the hit (never below 1), strength raises it. */
 function strike(fight, beast, amount) {
   const atk = Math.max(1, amount + (beast.strength || 0) - (beast.chill || 0));
-  hit(fight, fight.keeper, atk, 'beast');
-  pushEvent(fight, { kind: 'strike', target: fight.keeper, amount: atk });
+  actualStrike(fight, beast, atk);
+}
+
+/** Apply one strike's damage and push the strike event the HUD leans on. */
+function actualStrike(fight, beast, amount) {
+  hit(fight, fight.keeper, amount, 'beast');
+  pushEvent(fight, { kind: 'strike', target: fight.keeper, amount, beast });
 }
 
 function announce(fight, text) {

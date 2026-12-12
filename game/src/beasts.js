@@ -21,6 +21,10 @@ export function parseIntent(text) {
   return { kind: verb === 'attackX2' ? 'attackX2' : verb, n };
 }
 
+/** The base beasts of each act and their kinds, for `roomBeasts` in map.js. */
+export const ACT1_NORMALS = ['bramble-cat', 'mothling-swarm', 'cairn-hound', 'thornback-boar'];
+export const ACT2_NORMALS = ['fen-wisp', 'mire-toad', 'iron-moth'];
+
 /** The text of an intent, used to step a beast's pattern. */
 export function intentToText(intent) {
   return `${intent.kind} ${intent.n}`;
@@ -45,7 +49,8 @@ export const BEASTS = {
   // ---- act 1 ----
   'bramble-cat': {
     id: 'bramble-cat', name: 'Bramble Cat', act: 1, hp: 18, tier: 'normal',
-    pattern: ['attack 5', 'defend 4', 'attack 5', 'attack 5', 'kindle 2'],
+    pattern: ['attack 5', 'attack 5', 'defend 4', 'attack 5', 'attack 5', 'attack 8'],
+    hint: 'reads: never two defends in a row; the eighth claws as it tires',
     recipe: recipe(1.15, [
       P('#b9854e', [[0.7, 0.18], [0.86, 0.12], [0.98, 0.2], [0.9, 0.3], [0.74, 0.3]]),
       P('#caa15f', [[0.06, 0.86], [0.3, 0.98], [0.52, 0.98], [0.68, 0.9], [0.74, 0.7], [0.68, 0.5], [0.6, 0.34], [0.5, 0.48], [0.4, 0.6], [0.2, 0.72], [0.06, 0.8]], true),
@@ -58,7 +63,8 @@ export const BEASTS = {
 
   'mothling-swarm': {
     id: 'mothling-swarm', name: 'Mothling Swarm', act: 1, hp: 12, tier: 'normal',
-    pattern: ['attack 2', 'attackX2 2', 'attack 3', 'attackX2 2', 'attack 2'],
+    pattern: ['attack 2', 'attackX2 2', 'attack 2', 'attackX2 3', 'attack 3'],
+    hint: 'two-attack beast: the ×2 intent hits twice, each hit blocked and chilled alone',
     recipe: recipe(1.2, [
       P('#a4b198', [[0.22, 0.34], [0.5, 0.26], [0.42, 0.46], [0.24, 0.46]]),
       P('#cdd8b4', [[0.5, 0.3], [0.64, 0.18], [0.78, 0.3], [0.6, 0.44]]),
@@ -103,7 +109,10 @@ export const BEASTS = {
 
   'antlered-warden': {
     id: 'antlered-warden', name: 'Antlered Warden', act: 1, hp: 34, tier: 'elite',
-    pattern: ['charge 18', 'attack 9', 'attackX2 6', 'buff 2', 'defend 8'],
+    // Two patterns (the elite's second): the antler-pattern opens on a big charge the player
+    // must answer, the guard-pattern trades defence for a small warding strike.
+    pattern: ['charge 18', 'attackX2 6', 'buff 2', 'attack 8', 'defend 8', 'attack 8'],
+    pattern2: ['defend 6', 'attack 8', 'attackX2 4', 'defend 6', 'buff 1', 'attack 9'],
     recipe: recipe(1.1, [
       P('#756a55', [[0.24, 0.06], [0.3, 0.5], [0.36, 0.48], [0.32, 0.06]]),
       P('#756a55', [[0.58, 0.06], [0.64, 0.5], [0.7, 0.48], [0.66, 0.06]]),
@@ -118,7 +127,8 @@ export const BEASTS = {
 
   'the-hollow-stag': {
     id: 'the-hollow-stag', name: 'The Hollow Stag', act: 1, hp: 46, tier: 'boss',
-    pattern: ['attack 9', 'defend 8', 'charge 15'],
+    pattern: ['attack 9', 'attack 9', 'charge 15', 'defend 8', 'attack 10'],
+    hint: 'boss: a charge every four turns, announced before it lands',
     recipe: recipe(1.3, [
       P('#a8935f', [[0.14, 0.06], [0.2, 0.56], [0.26, 0.54], [0.22, 0.06]]),
       P('#a8935f', [[0.72, 0.06], [0.8, 0.58], [0.86, 0.56], [0.8, 0.06]]),
@@ -138,6 +148,7 @@ export const BEASTS = {
   'fen-wisp': {
     id: 'fen-wisp', name: 'Fen Wisp', act: 2, hp: 20, tier: 'normal',
     pattern: ['attack 5', 'kindle 3', 'attack 5', 'attack 6'],
+    hint: 'the Kindle beast: it sets the Keeper burning, and the burn needs block or endgame',
     recipe: recipe(0.85, [
       P('#3d6a66', [[0.2, 0.62], [0.3, 0.36], [0.5, 0.22], [0.7, 0.36], [0.8, 0.62], [0.98, 0.74], [0.86, 0.9], [0.62, 0.44], [0.74, 0.5], [0.5, 0.62]], true),
       P('#2c6e6a', [[0.44, 0.5], [0.5, 0.72], [0.56, 0.5]]),
@@ -147,7 +158,8 @@ export const BEASTS = {
 
   'mire-toad': {
     id: 'mire-toad', name: 'Mire Toad', act: 2, hp: 28, tier: 'normal',
-    pattern: ['attack 7', 'heal 9', 'attack 7', 'defend 6'],
+    pattern: ['attack 7', 'heal 9', 'attack 7', 'defend 6', 'heal 7'],
+    hint: 'the healer: put out its mend or the fight never ends',
     recipe: recipe(1.4, [
       P('#6b7d4e', [[0.06, 0.14], [0.2, 0.86], [0.28, 0.84], [0.22, 0.14]]),
       P('#6b7d4e', [[0.72, 0.14], [0.86, 0.82], [0.94, 0.8], [0.84, 0.14]]),
@@ -162,6 +174,7 @@ export const BEASTS = {
   'iron-moth': {
     id: 'iron-moth', name: 'Iron Moth', act: 2, hp: 24, tier: 'normal',
     pattern: ['attackX2 4', 'defend 5', 'attackX2 4', 'attack 5'],
+    hint: 'two-attack beast: each hit of the ×2 eats its own block and chill',
     recipe: recipe(1.25, [
       P('#aebcbf', [[0.26, 0.2], [0.5, 0.04], [0.66, 0.2], [0.5, 0.34]]),
       P('#8fa0a4', [[0.16, 0.34], [0.34, 0.18], [0.4, 0.34], [0.28, 0.48]]),
@@ -175,6 +188,10 @@ export const BEASTS = {
   'chained-wyrm': {
     id: 'chained-wyrm', name: 'Chained Wyrm', act: 2, hp: 44, tier: 'elite',
     pattern: ['charge 20', 'attack 10', 'attackX2 7', 'buff 2', 'attack 10'],
+    // The gimmick: it eats every Mark you lay on it — Marking it for damage feeds it Strength.
+    // Mark is bait; Chill, Kindle and raw block are the honest answers.
+    eatsMark: true,
+    hint: 'eats every Mark you lay: mark it and it grows stronger — feed it only to end it',
     recipe: recipe(1.5, [
       P('#7d8a8f', [[0.02, 0.2], [0.3, 0.42], [0.44, 0.36], [0.3, 0.14], [0.08, 0.06]], true),
       P('#8b999e', [[0.24, 0.44], [0.5, 0.6], [0.66, 0.5], [0.48, 0.34], [0.26, 0.3]], true),
@@ -188,6 +205,8 @@ export const BEASTS = {
   'the-gilded-wyrm': {
     id: 'the-gilded-wyrm', name: 'The Gilded Wyrm', act: 2, hp: 64, tier: 'boss',
     pattern: ['attack 10', 'attack 10', 'attackX2 6', 'defend 8'],
+    phaseAt: 0.5,
+    hint: 'boss: at half HP it gains Strength 2 and calls a Mothling Swarm',
     recipe: recipe(1.55, [
       P('#b89128', [[0.02, 0.18], [0.28, 0.4], [0.42, 0.34], [0.28, 0.16], [0.08, 0.06]], true),
       P('#d8a13a', [[0.24, 0.46], [0.5, 0.58], [0.64, 0.48], [0.48, 0.36], [0.24, 0.32]], true),
@@ -201,11 +220,12 @@ export const BEASTS = {
   },
 };
 
-export const ACT1_BEASTS = ['bramble-cat', 'mothling-swarm', 'cairn-hound', 'thornback-boar'];
-export const ACT1_ELITES = ['antlered-warden'];
-export const ACT2_BEASTS = ['fen-wisp', 'mire-toad', 'iron-moth'];
-export const ACT2_ELITES = ['chained-wyrm'];
-export const ACT_BOSS = { 1: 'the-hollow-stag', 2: 'the-gilded-wyrm' };
+/** The beast definitions of an act's skirmish/hunt/gate room, drawn by map.js. */
+export const ACT1_NORMAL_IDS = ['bramble-cat', 'mothling-swarm', 'cairn-hound', 'thornback-boar'];
+export const ACT2_NORMAL_IDS = ['fen-wisp', 'mire-toad', 'iron-moth'];
+export const ACT1_ELITE_IDS = ['antlered-warden'];
+export const ACT2_ELITE_IDS = ['chained-wyrm'];
+export const GATE_IDS = { 1: 'the-hollow-stag', 2: 'the-gilded-wyrm' };
 
 /** A beast's table entry by id, or null. */
 export function beastById(id) {
@@ -219,12 +239,17 @@ export function initialIntentOf(def) {
 
 /**
  * The next intent a beast shows after it has acted. A charge is followed by the attack it
- * announced (the charge's value). Otherwise the beast steps one entry along its pattern (with a
- * small rng skip for the skirmish beasts, in order for a boss) so its intent stays disclosed.
+ * announced (the charge's value). Otherwise the beast steps one entry along its active pattern
+ * (an elite's `pattern2`, when it has one, is chosen once at the fight's start — the elite's
+ * "second pattern" is a different script, not a different speed) with a small rng skip for the
+ * skirmish beasts, in order for a boss, so its intent stays disclosed.
  */
-export function nextIntentOf(def, lastIntent, rng, isBoss) {
+export function nextIntentOf(beast, rng) {
+  const def = beast.def;
+  const lastIntent = beast.intent;
+  const isBoss = def.tier === 'boss';
   if (lastIntent.kind === 'charge') return { kind: 'attack', n: lastIntent.n };
-  const pattern = def.pattern;
+  const pattern = beast.pattern;
   const prevTxt = intentToText(lastIntent);
   const at = pattern.indexOf(prevTxt);
   const base = at === -1 ? pattern.length - 1 : at;
@@ -236,6 +261,8 @@ export function nextIntentOf(def, lastIntent, rng, isBoss) {
 export function createBeast(defId, rng) {
   const def = beastById(defId);
   if (def === null) return null;
+  // An elite with a second pattern plays one of the two scripts for the whole fight.
+  const pattern = def.pattern2 && rng && rng.rand() < 0.5 ? def.pattern2 : def.pattern;
   return {
     id: def.id,
     name: def.name,
@@ -250,8 +277,10 @@ export function createBeast(defId, rng) {
     charging: null,
     chargeValue: 0,
     intent: initialIntentOf(def),
+    pattern,
     patternIndex: 0,
     turn: 0,
+    phaseTriggered: false,
     dead: false,
   };
 }

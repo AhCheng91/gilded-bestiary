@@ -4,6 +4,7 @@
 // chart renderer (render/mapview.js) paints the columns, lanes and paths.
 
 import { RUN } from './config.js';
+import { beastById } from './beasts.js';
 
 export const ROOM_KINDS = {
   skirmish: { id: 'skirmish', icon: 'quills', label: 'SKIRMISH', reward: 'fight' },
@@ -105,4 +106,33 @@ export function isAfight(kind) {
 /** The boss of an act, by room kind 'gate'. */
 export function bossRoomOf(act) {
   return { kind: 'gate', act };
+}
+
+/** The beasts a fight room holds. A skirmish: 1–3 act normals; a hunt: the act's elite;
+ *  a gate: the act's great beast. Deterministic from the room's rng. */
+export function roomBeasts(act, kind, rng) {
+  if (kind === 'gate') {
+    const id = act === 1 ? 'the-hollow-stag' : 'the-gilded-wyrm';
+    return id ? [beastById(id)] : [];
+  }
+  if (kind === 'hunt') {
+    const id = act === 1 ? 'antlered-warden' : 'chained-wyrm';
+    return id ? [beastById(id)] : [];
+  }
+  const pool = act === 1
+    ? ['bramble-cat', 'mothling-swarm', 'cairn-hound', 'thornback-boar']
+    : ['fen-wisp', 'mire-toad', 'iron-moth'];
+  const count = 1 + rng.int(3); // 1–3 beasts
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    out.push(beastById(pool[rng.int(pool.length)]));
+  }
+  return out;
+}
+
+/** The great beast's name and full HP, for the Gate preview drawn on the chart. */
+export function gatePreview(act) {
+  const id = act === 1 ? 'the-hollow-stag' : 'the-gilded-wyrm';
+  const def = beastById(id);
+  return def ? { id: def.id, name: def.name, hp: def.hp, hint: def.hint || '' } : { id, name: '???', hp: 0, hint: '' };
 }

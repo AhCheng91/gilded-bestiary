@@ -4,6 +4,7 @@
 
 import { FIELD, FONT_DISPLAY, FONT_SANS, MAP, PALETTE, RUN } from '../config.js';
 import { ROOM_KINDS } from '../map.js';
+import { gatePreview } from '../map.js';
 
 /** The parked lane x/y for a room on the chart. */
 export function roomPos(floor, lane, floorCount) {
@@ -24,6 +25,8 @@ export function drawMap(context, run, time) {
   }
   const act = run.act;
   const routeAct = run.route[act - 1];
+  // An act banner across the top of the chart.
+  drawActBanner(context, run);
   // Draw the act's floors as columns: each floor is a column of its medallions.
   const maxFloors = routeAct.floors.length;
   for (let floor = 0; floor < maxFloors; floor += 1) {
@@ -38,6 +41,9 @@ export function drawMap(context, run, time) {
       if (isVisited(run, floor, i) && !isCurrent(run, floor, i)) drawStamp(context, x, y, size);
     }
   }
+  // The Gate preview: the great beast's name and HP beside its crowned skull — the player sees
+  // what waits before they walk in.
+  drawGatePreview(context, run);
   // Dotted ink paths connecting each floor's rooms to the next floor's, never crossing lanes.
   for (let floor = 0; floor < maxFloors - 1; floor += 1) {
     const from = routeAct.floors[floor].rooms;
@@ -50,6 +56,47 @@ export function drawMap(context, run, time) {
   // The left column card with the run's numbers.
   drawLegend(context, run);
   drawFooter(context);
+}
+
+/** The act's banner at the top of the chart. */
+function drawActBanner(context, run) {
+  const actName = run.act === 1 ? 'HOLLOW WOOD' : 'MIREFEN';
+  context.save();
+  context.fillStyle = PALETTE.inkSoft;
+  context.font = `700 26px ${FONT_DISPLAY}`;
+  context.textAlign = 'center';
+  context.textBaseline = 'top';
+  context.fillText(`ACT ${run.act} — ${actName}`, FIELD.width / 2 + 20, 26);
+  // The run's act milestone note.
+  context.fillStyle = PALETTE.oxblood;
+  context.font = `600 14px ${FONT_SANS}`;
+  context.fillText(run.act === 2 ? 'the second great beast lies below' : 'a great beast lies below', FIELD.width / 2 + 20, 66);
+  context.restore();
+}
+
+/** The Gate's preview plaque: name and HP above its medallion. */
+function drawGatePreview(context, run) {
+  const prev = gatePreview(run.act);
+  if (!prev) return;
+  const gx = colX(RUN.floorsPerAct - 1);
+  const gy = laneY(1, 0);
+  const y = gy - MAP.gateSize - 30;
+  context.save();
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillStyle = PALETTE.oxblood;
+  context.font = `700 13px ${FONT_SANS}`;
+  const line = `${prev.name} · ${prev.hp} HP`;
+  const w = context.measureText(line).width + 24;
+  context.fillStyle = 'rgba(139,47,40,0.9)';
+  context.fillRect(gx - w / 2, y - 12, w, 24);
+  context.strokeStyle = PALETTE.sealGold;
+  context.lineWidth = 1.5;
+  context.strokeRect(gx - w / 2, y - 12, w, 24);
+  context.fillStyle = PALETTE.parchment;
+  context.font = `700 13px ${FONT_SANS}`;
+  context.fillText(line, gx, y + 1);
+  context.restore();
 }
 
 /** A floor's column x, evenly across the chart width. */

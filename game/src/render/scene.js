@@ -2,7 +2,7 @@
 // transition, screen shake and the parchment background. This is the one module that touches
 // the canvas element and its context.
 
-import { FIELD, FONT_DISPLAY, PALETTE } from '../config.js';
+import { FADE, FIELD, FONT_DISPLAY, PALETTE } from '../config.js';
 
 export const view = { scale: 1, x: 0, y: 0 };
 
@@ -88,6 +88,14 @@ export function resetShake() {
   frameState.shake = 0;
   frameState.shakeX = 0;
   frameState.shakeY = 0;
+}
+
+/** An ink-wash crossfade: alpha rises to full over `fade.seconds`, then the new screen shows. */
+export function inkWash(context, t) {
+  if (t >= FADE.seconds) return;
+  const alpha = Math.min(FADE.maxAlpha, (t / FADE.seconds) * FADE.maxAlpha);
+  context.fillStyle = `rgba(24,16,30,${alpha})`;
+  context.fillRect(0, 0, FIELD.width, FIELD.height);
 }
 
 /** A rounded parchment panel the room screens sit on. */

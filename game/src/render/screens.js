@@ -3,7 +3,7 @@
 // These paint the run state; they never change it.
 
 import { FIELD, FONT_DISPLAY, FONT_SANS, OFFER_CARD, PANEL, PALETTE, RUN } from '../config.js';
-import { cardById } from '../cards.js';
+import { cardById, upgradedCard } from '../cards.js';
 import { RELICS } from '../relics.js';
 import { drawCard } from './cards.js';
 import { drawWaxSeal } from './cards.js';
@@ -109,15 +109,16 @@ export function drawSummary(context, run) {
   context.fillText('press R to begin again', mid, 600);
 }
 
-/** The reward panel: three cards, the gold, a relic, and Skip. */
-export function drawReward(context, run, reward, offers, relicId) {
+/** The reward panel: three cards, the gold, a relic, and Skip. `opts.hover` lifts the hovered
+ *  offer; `opts.fly` draws the chosen card flying into the deck counter. */
+export function drawReward(context, run, reward, offers, relicId, opts) {
+  opts = opts || {};
   drawParchmentPanel(context, 'REWARD');
+  const hoverIndex = opts.hoverIndex ?? -1;
 
   // The gold bag.
   context.save();
   const goldLine = reward && reward.gold > 0 ? `GOLD ${reward.gold}` : 'GOLD';
-  context.fillStyle = PALETTE.inkSoft;
-  context.fillRect(0, 0, 0, 0);
   context.fillStyle = PALETTE.parchment;
   context.font = `700 24px ${FONT_SANS}`;
   context.textAlign = 'center';
@@ -134,7 +135,8 @@ export function drawReward(context, run, reward, offers, relicId) {
   for (let i = 0; i < n; i += 1) {
     const cardId = cards[i] && cards[i].id;
     if (!cardId) continue;
-    drawCard(context, cardId, x, OFFER_CARD.top, OFFER_CARD.width, OFFER_CARD.height, false, 0);
+    const hover = i === hoverIndex;
+    drawCard(context, cardId, x, OFFER_CARD.top, OFFER_CARD.width, OFFER_CARD.height, hover, 0, false);
     // The rarity seal.
     const def = cardById(cardId);
     context.fillStyle = PALETTE.ink;
@@ -162,7 +164,7 @@ export function drawReward(context, run, reward, offers, relicId) {
     context.font = `700 14px ${FONT_SANS}`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillText(String(rx).slice(0, 1), rx + 60, 92 + 200 + 20 + 24 + 30);
+    context.fillText(relic.name ? relic.name[0] : '?', rx + 60, 92 + 200 + 20 + 24 + 30);
     context.restore();
     context.fillStyle = PALETTE.parchment;
     context.font = `600 16px ${FONT_SANS}`;
@@ -177,6 +179,23 @@ export function drawReward(context, run, reward, offers, relicId) {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText('SKIP', FIELD.width / 2, 660);
+
+  // The flying card, when one was chosen: it arcs into the deck counter.
+  if (opts.fly) flyDraw(context, opts.fly, opts.time ?? 0);
+}
+
+/** Draw the flying card (a reward choice racing to the deck counter). */
+function flyDraw(context, fly, time) {
+  if (fly.start > time) return;
+  const t = Math.min(1, (time - fly.start) / 0.6);
+  const ease = 1 - (1 - t) * (1 - t);
+  const x = fly.from.x + (fly.to.x - fly.from.x) * ease;
+  const y = fly.from.y + (fly.to.y - fly.from.y) * ease;
+  const s = 1 - 0.4 * ease;
+  context.save();
+  context.globalAlpha = 1 - t * t;
+  drawCard(context, fly.cardId, x - (fly.width * s) / 2, y - (fly.height * s) / 2, fly.width * s, fly.height * s, false, time, true);
+  context.restore();
 }
 
 /** The parchment behind the room screens. */
@@ -242,6 +261,7 @@ export function drawStudy(context, run, upgradeIndex, hoverIndex) {
     const cx = bx + (i % cols) * cellW;
     const cy = cellY + Math.floor(i / cols) * (cardIn + 10);
     const id = run.deck.cards[i];
+    const alreadyUpgraded = id.endsWith('+');
     context.fillStyle = PALETTE.parchmentEdge;
     context.fillRect(cx, cy, cellW - 8, cardIn);
     context.strokeStyle = i === hoverIndex ? PALETTE.sealGold : PALETTE.ink;
@@ -252,7 +272,17 @@ export function drawStudy(context, run, upgradeIndex, hoverIndex) {
     context.textAlign = 'left';
     context.textBaseline = 'middle';
     const def = cardById(id);
-    context.fillText(def ? def.name : id, cx + 8, cy + cardIn / 2);
+    // The upgrade shows on the card itself: name+, plus a +3 (or +1) chip on the face.
+    if (!alreadyUpgraded) {
+      const up = upgradedCard(id);
+      if (up) drawCard(context, `${id}+`, cx, cy, cellW - 8, cardIn, false, 0, true);
+      else context.fillText(def ? def.name : id, cx + 8, cy + cardIn / 2);
+    } else {
+      context.fillText(def ? def.name : id, cx + 8, cy + cardIn / 2);
+      context.fillStyle = PALETTE.oxblood;
+      context.font = `700 11px ${FONT_SANS}`;
+      context.fillText('already +', cx + cellW - 8, cy + cardIn / 2);
+    }
   }
   context.font = `600 15px ${FONT_SANS}`;
   context.fillStyle = PALETTE.inkSoft;
@@ -313,7 +343,7 @@ export function drawCharter(context, run) {
   context.lineWidth = 2;
   context.strokeRect(PANEL.x + 30, ry, PANEL.width - 60, 52);
   context.fillStyle = PALETTE.ink;
-  context.fillText(`BANDAGE (+15 HP)`, PANEL.x + 46, ry + 26);
+  context.fillText(`BANDAGE (+${shop.bandageHeal ?? 15} HP)`, PANEL.x + 46, ry + 26);
   context.fillText(`${shop.bandagePrice} gold`, PANEL.x + PANEL.width - 90, ry + 26);
   context.font = `600 15px ${FONT_SANS}`;
   context.fillStyle = PALETTE.inkSoft;

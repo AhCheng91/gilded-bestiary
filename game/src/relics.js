@@ -63,3 +63,8 @@ export function hasRelic(run, id) {
 export function handSizeOf(run) {
   return run.relics.includes('inkwell') ? 6 : 5;
 }
+
+/** Every relic's name and text, for the room panels that list them. */
+export const RELICS = Object.fromEntries(
+  Object.entries(RELIC_HOOKS).map(([id, hook]) => [id, { id, name: hook.name, text: hook.text }]),
+);
