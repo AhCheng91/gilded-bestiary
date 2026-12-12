@@ -139,8 +139,8 @@ export const HAND = {
   width: 150,
   height: 210,
   y: 516,
-  xStart: 366,
-  xStep: 98,
+  xStart: 309,
+  xStep: 128,
   hoverLift: 20,
 };
 
