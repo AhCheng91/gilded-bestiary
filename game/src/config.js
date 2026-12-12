@@ -176,7 +176,7 @@ export const MAP = {
   medallion: 56,
   gateSize: 74,
   stamp: 44,
-  leftColumn: { x: 44, y: 200, width: 240 },
+  leftColumn: { x: 44, y: 74, width: 210 },
 };
 
 // ---------------------------------------------------------------- statuses

@@ -113,8 +113,8 @@ export function shakeOffset(hud) {
 export function drawCombat(context, run, fight, hud) {
   drawTopStrip(context, run, fight);
   drawKeeper(context, run, fight, hud);
-  drawBeasts(context, fight, hud);
   drawBeastBodies(context, fight, hud);
+  drawBeasts(context, fight, hud);
   drawHand(context, fight, hud);
   drawEnergy(context, fight);
   drawPiles(context, fight);
@@ -189,16 +189,42 @@ function drawKeeper(context, run, fight, hud) {
   context.strokeStyle = 'rgba(243,230,201,0.7)';
   context.lineWidth = 2;
   context.stroke();
-  // The sigil: a quill-cross.
+  // The sigil: an embossed quill-cross, its spine feathered on both sides.
   context.strokeStyle = PALETTE.sealGold;
-  context.lineWidth = 5;
   context.lineCap = 'round';
+  context.lineWidth = 4;
   context.beginPath();
-  context.moveTo(cx - r * 0.45, cy - r * 0.4);
-  context.lineTo(cx + r * 0.45, cy + r * 0.4);
-  context.moveTo(cx + r * 0.45, cy - r * 0.4);
-  context.lineTo(cx - r * 0.45, cy + r * 0.4);
+  context.moveTo(cx - r * 0.42, cy - r * 0.36);
+  context.lineTo(cx + r * 0.42, cy + r * 0.36);
+  context.moveTo(cx + r * 0.42, cy - r * 0.36);
+  context.lineTo(cx - r * 0.42, cy + r * 0.36);
   context.stroke();
+  // Feather barbs along the falling stroke.
+  context.lineWidth = 1.6;
+  for (let i = -3; i <= 3; i += 1) {
+    const t = i / 4;
+    const bx = cx + r * 0.40 * t;
+    const by = cy + r * 0.34 * t;
+    context.beginPath();
+    context.moveTo(bx, by);
+    context.lineTo(bx - r * 0.12, by - r * 0.05);
+    context.stroke();
+  }
+  // Rim ticks: the seal's pressed edge.
+  context.strokeStyle = 'rgba(243,230,201,0.45)';
+  context.lineWidth = 2;
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    context.beginPath();
+    context.moveTo(cx + Math.cos(a) * (r + 1), cy + Math.sin(a) * (r + 1));
+    context.lineTo(cx + Math.cos(a) * (r + 5), cy + Math.sin(a) * (r + 5));
+    context.stroke();
+  }
+  // A centre boss.
+  context.beginPath();
+  context.arc(cx, cy, r * 0.08, 0, Math.PI * 2);
+  context.fillStyle = PALETTE.sealGold;
+  context.fill();
   context.restore();
 
   // The block badge to the left when block > 0; flashes gold on the shield when hit.

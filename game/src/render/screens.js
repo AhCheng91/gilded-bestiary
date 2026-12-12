@@ -174,7 +174,7 @@ export function drawReward(context, run, reward, offers, relicId, opts) {
   }
 
   // Skip.
-  context.fillStyle = PALETTE.ink;
+  context.fillStyle = PALETTE.parchment;
   context.font = `600 20px ${FONT_SANS}`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
@@ -214,14 +214,15 @@ function drawParchmentPanel(context, title) {
   context.lineWidth = 4;
   context.strokeRect(x + 1, y + 1, w - 2, h - 2);
   context.fillStyle = PALETTE.ink;
-  context.font = `700 26px ${FONT_DISPLAY}`;
+  context.font = `700 25px ${FONT_DISPLAY}`;
   context.textAlign = 'center';
   context.textBaseline = 'top';
-  context.fillText(title, FIELD.width / 2, y + 28);
+  context.fillText(title, FIELD.width / 2, y + 20);
+  // The rule sits clear of the title's descenders.
   context.strokeStyle = PALETTE.oxblood;
   context.lineWidth = 2;
   context.beginPath();
-  context.moveTo(x + 40, y + 74); context.lineTo(x + w - 40, y + 74);
+  context.moveTo(x + 40, y + 66); context.lineTo(x + w - 40, y + 66);
   context.stroke();
 }
 

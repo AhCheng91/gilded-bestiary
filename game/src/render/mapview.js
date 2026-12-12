@@ -37,7 +37,7 @@ export function drawMap(context, run, time) {
       const y = laneY(rooms.length, i);
       const isGate = floor === maxFloors - 1;
       const size = isGate ? MAP.gateSize : MAP.medallion;
-      drawMedallion(context, room, x, y, size, isGate, isCurrent(run, floor, i), isReachable(run, floor));
+      drawMedallion(context, room, x, y, size, isGate, isCurrent(run, floor, i), isReachable(run, floor), time);
       if (isVisited(run, floor, i) && !isCurrent(run, floor, i)) drawStamp(context, x, y, size);
     }
   }
@@ -88,14 +88,16 @@ function drawGatePreview(context, run) {
   context.font = `700 13px ${FONT_SANS}`;
   const line = `${prev.name} · ${prev.hp} HP`;
   const w = context.measureText(line).width + 24;
+  // Never let the gate's label run off the chart's right edge.
+  const cx = Math.min(gx, FIELD.width - w / 2 - 8);
   context.fillStyle = 'rgba(139,47,40,0.9)';
-  context.fillRect(gx - w / 2, y - 12, w, 24);
+  context.fillRect(cx - w / 2, y - 12, w, 24);
   context.strokeStyle = PALETTE.sealGold;
   context.lineWidth = 1.5;
-  context.strokeRect(gx - w / 2, y - 12, w, 24);
+  context.strokeRect(cx - w / 2, y - 12, w, 24);
   context.fillStyle = PALETTE.parchment;
   context.font = `700 13px ${FONT_SANS}`;
-  context.fillText(line, gx, y + 1);
+  context.fillText(line, cx, y + 1);
   context.restore();
 }
 
@@ -135,7 +137,7 @@ function targetIndex(to, target) {
 }
 
 /** A parchment medallion: a ring with the room's icon, and a pulsing ring over the current room. */
-function drawMedallion(context, room, x, y, size, isGate, current, reachable) {
+function drawMedallion(context, room, x, y, size, isGate, current, reachable, time) {
   context.save();
   // The reachable glow.
   if (reachable) {
@@ -267,17 +269,18 @@ function drawLegend(context, run) {
   const x = MAP.leftColumn.x;
   const y = MAP.leftColumn.y;
   context.save();
+  const w = MAP.leftColumn.width;
   context.fillStyle = PALETTE.oxblood;
-  context.fillRect(x - 10, y - 12, 240, 160);
+  context.fillRect(x - 10, y - 12, w, 136);
   context.fillStyle = PALETTE.oxbloodDark;
-  context.fillRect(x - 10, y - 12, 240, 8);
-  context.fillStyle = PALETTE.parchment;
-  context.font = `700 20px ${FONT_DISPLAY}`;
+  context.fillRect(x - 10, y - 12, w, 8);
+  context.fillStyle = PALETTE.sealGold;
+  context.font = `600 12px ${FONT_SANS}`;
   context.textAlign = 'left';
   context.textBaseline = 'top';
-  const act = run.act;
-  const actName = act === 1 ? 'HOLLOW WOOD' : 'MIREFEN';
-  context.fillText(`ACT ${act} · ${actName}`, x + 2, y);
+  context.fillText('THE RUN', x + 2, y);
+  // The banner already names the act; this card carries the numbers only.
+  context.fillStyle = PALETTE.parchment;
   context.font = `600 16px ${FONT_SANS}`;
   const rows = [
     `FLOOR ${run.floor + 1}/8`,
@@ -287,7 +290,7 @@ function drawLegend(context, run) {
     `RENOWN ${run.renown}`,
   ];
   rows.forEach((line, i) => {
-    context.fillText(line, x + 2, y + 34 + i * 24);
+    context.fillText(line, x + 2, y + 22 + i * 22);
   });
   context.restore();
 }

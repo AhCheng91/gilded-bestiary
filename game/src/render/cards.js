@@ -56,12 +56,24 @@ export function drawCard(context, cardId, x, y, w, h, hover, time, delta) {
   context.strokeRect(6, 6, w - 12, h - 12);
   // The cost in a red wax seal at the top-left.
   drawWaxSeal(context, 18, 20, 13, card.cost);
-  // Name across the top.
+  // Name across the top, in the space right of the wax seal, shrinking to stay inside the card.
   context.fillStyle = PALETTE.ink;
-  context.font = `700 17px ${FONT_DISPLAY}`;
   context.textAlign = 'center';
   context.textBaseline = 'top';
-  context.fillText(clipName(card.name), w / 2, 12);
+  const nameLeft = 34;
+  const nameRoom = w - nameLeft - 10;
+  let nameSize = 16;
+  let name = clipName(card.name);
+  context.font = `700 ${nameSize}px ${FONT_DISPLAY}`;
+  while (nameSize > 11 && context.measureText(name).width > nameRoom) {
+    nameSize -= 1;
+    context.font = `700 ${nameSize}px ${FONT_DISPLAY}`;
+  }
+  if (context.measureText(name).width > nameRoom) {
+    name = `${name.slice(0, 13)}…`;
+    context.font = `700 ${nameSize}px ${FONT_DISPLAY}`;
+  }
+  context.fillText(name, nameLeft + (w - nameLeft) / 2, 12);
   // The study's upgrade, on the card itself: a gold +N chip under the name.
   if (delta || card.upgraded) {
     const chip = delta || card.upgradedDelta || '+1';
