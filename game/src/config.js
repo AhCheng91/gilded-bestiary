@@ -123,11 +123,11 @@ export const KEEPER = {
 
 /** Beasts: laid out evenly across x 620–1180 at y 330, from 200 to 300 px tall. */
 export const BEASTS = {
-  laneMin: 620,
-  laneMax: 1180,
-  top: 330,
-  minH: 200,
-  maxH: 300,
+  laneMin: 590,
+  laneMax: 1085,
+  top: 250,
+  minH: 165,
+  maxH: 235,
   hpBar: { width: 190, height: 18 },
   hpGap: 8,
   intentIcon: 46,
@@ -138,9 +138,9 @@ export const BEASTS = {
 export const HAND = {
   width: 150,
   height: 210,
-  y: 508,
-  xStart: 272,
-  xStep: 96,
+  y: 516,
+  xStart: 366,
+  xStep: 98,
   hoverLift: 20,
 };
 

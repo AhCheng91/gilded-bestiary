@@ -142,8 +142,8 @@ function drawTopStrip(context, run, fight) {
   context.fillText(`RENOWN ${run.renown}`, 320, 32);
   context.textAlign = 'right';
   context.font = `600 17px ${FONT_SANS}`;
-  context.fillText(`GOLD ${run.gold}`, 920, 32);
-  context.fillText(`DECK ${run.deck.cards.length}`, 1000, 32);
+  context.fillText(`GOLD ${run.gold}`, 880, 32);
+  context.fillText(`DECK ${run.deck.cards.length}`, 1020, 32);
   context.restore();
 }
 
@@ -476,14 +476,15 @@ function drawEnergy(context, fight) {
   context.arc(x, y, rim, 0, Math.PI * 2);
   context.fillStyle = PALETTE.ink;
   context.fill();
-  context.fillStyle = PALETTE.teal;
-  context.fillRect(x - rim, level, rim * 2, y + rim - level);
+  // The ink level, clipped to the orb: a clip keeps the fill inside the circle without the
+  // destination-in trick, which would erase the whole canvas around it.
+  context.save();
   context.beginPath();
   context.arc(x, y, rim, 0, Math.PI * 2);
-  context.globalCompositeOperation = 'destination-in';
+  context.clip();
   context.fillStyle = PALETTE.teal;
-  context.fill();
-  context.globalCompositeOperation = 'source-over';
+  context.fillRect(x - rim, level, rim * 2, y + rim - level);
+  context.restore();
   context.fillStyle = PALETTE.parchment;
   context.font = `700 26px ${FONT_SANS}`;
   context.textAlign = 'center';
